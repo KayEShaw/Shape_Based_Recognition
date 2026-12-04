@@ -6,6 +6,7 @@ from processingImage import convert_Grayscale, convert_RGB, displayMyImages
 #Otsu Thresholding - converting the images to binary B&W
 #for -> uneven lighting & automatic threshold value
 def otsuThreshold(myImages):
+	"""Returns binary image: (ReturnedImg, name)"""
 	myImages_gray = convert_Grayscale(myImages)
 	myGrayImages = []
 	for i, (img, name) in enumerate(myImages_gray):
@@ -32,6 +33,7 @@ def imgFlip(mask):
 """idea: could we generalize the kernel size based on how much the image histogram strays from the two thresholds
 		ie: they have a lot of noise, or if they dont stray then they stay in their spots"""
 def morphologicalAssesment(myImages):
+	"""Cleans the binary image: Returns list[(CleanedImg, name),...]"""
 	cleanedImages = []
 	smallKernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3)) #5X5 kernel
 	largeKernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (10, 10))
@@ -56,6 +58,7 @@ def closing(myImage, kernel):
 #Keep Largest region
 #mask must be binary
 def isolateLargestRegion(binaryMasks):
+	"""Finds the object from clean binary image: Returns list[(MaskImg, name),...]"""
 	cleanMask = []
 	for i, (mask, name) in enumerate(binaryMasks):
 		#contour - the boundry of white region 
@@ -82,6 +85,7 @@ def resizePrep(myImages, myMasks):
 
 #grabCut implementation
 def GrabCutMask(ImgwMask):
+	"""GrabCut finds binary mask of image: Returns list[(BinaryImg, OutlineArr, name)]"""
 	GC_masks = []
 	for i, (img, mask, name) in enumerate(ImgwMask):
 		gc_mask = np.where(mask == 255, cv2.GC_PR_FGD, cv2.GC_PR_BGD).astype(np.uint8)

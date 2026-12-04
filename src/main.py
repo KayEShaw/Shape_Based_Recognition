@@ -1,13 +1,14 @@
 from processingImage import loadImages, displayMyImages, convert_Grayscale, convert_RGB
 from segmentation import otsuThreshold, morphologicalAssesment, isolateLargestRegion, resizePrep, GrabCutMask
 from cleanImage import gammaCorrection, bilateralFiltering, testCuttingShadows
+from alignment import fixAlignment
 from matplotlib import pyplot as plt
 
 #load in the images
 myImage_files = [
-	('data/my_photos/longsleeve_01.jpg', "Long Sleeve - One"),
-	('data/my_photos/tanktop_01.jpg', "Tank Top - One"),
-	('data/my_photos/tanktop_02.jpg', "Tank Top - Two"),
+	('finalProject/data/my_photos/longsleeve_01.jpg', "Long Sleeve - One"),
+	('finalProject/data/my_photos/tanktop_01.jpg', "Tank Top - One"),
+	('finalProject/data/my_photos/tanktop_02.jpg', "Tank Top - Two"),
 ]
 
 """display personal images"""
@@ -37,10 +38,16 @@ masks = isolateLargestRegion(cleanedMasks)
 ImgwMask = resizePrep(myImagesRGB, masks) #returns tuple (img, mask, name)
 GC_masks = GrabCutMask(ImgwMask)
 
-fig, axes = plt.subplots(1, 3)
-for ax, (clean, largest, name) in zip(axes, GC_masks):
-	ax.imshow(clean, cmap="gray")
-	ax.set_title("clean")
-	ax.axis("off")
+"""-------------------Alignment----------------------------"""
+"""1. rotate, scale and align center"""
+aligned = fixAlignment(GC_masks)
+
+
+fig, axes = plt.subplots(1, len(aligned), figsize=(12, 5))
+for ax, (aligned_mask, rot, name) in zip(axes, aligned):
+    ax.imshow(aligned_mask, cmap="gray")
+    ax.plot(rot[:, 0], rot[:, 1], color="red", linewidth=1)
+    ax.set_title(name)
+    ax.axis("off")
 plt.tight_layout()
 plt.show()
