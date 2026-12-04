@@ -1,4 +1,5 @@
 import cv2
+import os
 import numpy as np
 """Positioning of garments:
 Position: middle of photo
@@ -21,6 +22,8 @@ def getAlignment(clean):
 
     return (cx, cy, angle)
 
+
+os.makedirs("finalProject/data/aligned_masks", exist_ok=True)
 
 def fixAlignment(GC_masks):
     """Aligns the image: Returns list[(alignedMask, alignedContour, name)]"""
@@ -46,5 +49,6 @@ def fixAlignment(GC_masks):
         aligned_mask = np.zeros((h, w), np.uint8)
         cv2.drawContours(aligned_mask, [rot.astype(np.int32).reshape(-1, 1, 2)], -1, 255, cv2.FILLED)
 
+        cv2.imwrite(f"finalProject/data/aligned_masks/{name}.png", aligned_mask)
         rotatedImages.append((aligned_mask, rot, name))
     return rotatedImages

@@ -3,13 +3,14 @@ from segmentation import otsuThreshold, morphologicalAssesment, isolateLargestRe
 from cleanImage import gammaCorrection, bilateralFiltering, testCuttingShadows
 from alignment import fixAlignment
 from matplotlib import pyplot as plt
+from pathlib import Path
 
 #load in the images
-myImage_files = [
-	('finalProject/data/my_photos/longsleeve_01.jpg', "Long Sleeve - One"),
-	('finalProject/data/my_photos/tanktop_01.jpg', "Tank Top - One"),
-	('finalProject/data/my_photos/tanktop_02.jpg', "Tank Top - Two"),
-]
+ROOT = Path(__file__).resolve().parents[1]          # the finalProject folder
+photo_dir = ROOT / "data" / "my_photos"
+myImage_files = [(str(p), p.stem) for p in sorted(photo_dir.iterdir())
+                 if p.suffix.lower() in (".jpg", ".jpeg")]
+print("looking in:", photo_dir, "| found:", len(myImage_files))
 
 """display personal images"""
 myImages = loadImages(myImage_files)
@@ -42,6 +43,11 @@ GC_masks = GrabCutMask(ImgwMask)
 """1. rotate, scale and align center"""
 aligned = fixAlignment(GC_masks)
 
+
+
+for i, _, _ in aligned:
+    plt.imshow(i, cmap="gray")
+    plt.show()
 
 fig, axes = plt.subplots(1, len(aligned), figsize=(12, 5))
 for ax, (aligned_mask, rot, name) in zip(axes, aligned):
