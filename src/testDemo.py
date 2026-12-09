@@ -1,102 +1,134 @@
-from processingImage import loadImages, showMaskGrid
-from cleanImage import testCuttingShadows, backgroundDifference
-from segmentation import otsuThreshold, morphologicalAssesment, isolateLargestRegion, resizePrep, GrabCutMask
-from measurements import maskLooksOK
-from alignment import fixAlignment
-from matplotlib import pyplot as plt
+"""demo.py - run the whole pipeline on ONE garment and show every stage.
+
+Run from VS Code's play button (uses PHOTO below), or from the terminal:
+    python3 src/demo.py tank_top_09
+"""
+import sys
+import time
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[1]
-myImage_files_LS = [
-    ('data/my_photos/long_sleeve_01.jpg', "Long Sleeve - One"),
-    ('data/my_photos/long_sleeve_02.jpg', "Long Sleeve - Two"),
-	('data/my_photos/long_sleeve_03.jpg', "Long Sleeve - Three"),
-	('data/my_photos/long_sleeve_04.jpg', "Long Sleeve - Four"),
-    ('data/my_photos/long_sleeve_05.jpg', "Long Sleeve - Five"),
-    ('data/my_photos/long_sleeve_06.jpg', "Long Sleeve - Six"),
-	('data/my_photos/long_sleeve_07.jpg', "Long Sleeve - Seven"),
-    ('data/my_photos/long_sleeve_08.jpg', "Long Sleeve - Eight"),
-    ('data/my_photos/long_sleeve_09.jpg', "Long Sleeve - Nine"),
-    ('data/my_photos/long_sleeve_10.jpg', "Long Sleeve - Ten"),
-    ('data/my_photos/long_sleeve_11.jpg', "Long Sleeve - Eleven"),
-    ('data/my_photos/long_sleeve_12.jpg', "Long Sleeve - Twelve"),
-]
-myImage_files_SS = [
-    ('data/my_photos/short_sleeve_01.jpg', "Short Sleeve - One"),
-    ('data/my_photos/short_sleeve_02.jpg', "Short Sleeve - Two"),
-    ('data/my_photos/short_sleeve_03.jpg', "Short Sleeve - Three"),
-    ('data/my_photos/short_sleeve_04.jpg', "Short Sleeve - Four"),
-    ('data/my_photos/short_sleeve_05.jpg', "Short Sleeve - Five"),
-    ('data/my_photos/short_sleeve_06.jpg', "Short Sleeve - Six"),
-    ('data/my_photos/short_sleeve_07.jpg', "Short Sleeve - Seven"),
-    ('data/my_photos/short_sleeve_08.jpg', "Short Sleeve - Eight"),
-    ('data/my_photos/short_sleeve_09.jpg', "Short Sleeve - Nine"),
-    ('data/my_photos/short_sleeve_10.jpg', "Short Sleeve - Ten"),
-]
-myImage_files_TT = [
-    ('data/my_photos/tank_top_01.jpg', "Tank Top - One"),
-    ('data/my_photos/tank_top_02.jpg', "Tank Top - Two"),
-    ('data/my_photos/tank_top_03.jpg', "Tank Top - Three"),
-    ('data/my_photos/tank_top_04.jpg', "Tank Top - Four"),
-    ('data/my_photos/tank_top_05.jpg', "Tank Top - Five"),
-    ('data/my_photos/tank_top_06.jpg', "Tank Top - Six"),
-    ('data/my_photos/tank_top_07.jpg', "Tank Top - Seven"),
-    ('data/my_photos/tank_top_08.jpg', "Tank Top - Eight"),
-    ('data/my_photos/tank_top_09.jpg', "Tank Top - Nine"),
-    ('data/my_photos/tank_top_10.jpg', "Tank Top - Ten"),
-    ('data/my_photos/tank_top_11.jpg', "Tank Top - Eleven"),
-    ('data/my_photos/tank_top_12.jpg', "Tank Top - Twelve"),
-    ('data/my_photos/tank_top_13.jpg', "Tank Top - Thirteen"),
-    ('data/my_photos/tank_top_14.jpg', "Tank Top - Fourteen"),
-    ('data/my_photos/tank_top_15.jpg', "Tank Top - Fifteen"),
-]
 
-LS_Images = loadImages(myImage_files_LS)
-SS_Images = loadImages(myImage_files_SS)
-TT_Images = loadImages(myImage_files_TT)
+import cv2
+import numpy as np
+from matplotlib import pyplot as plt
 
-#Automate Segmentaion
-masks, method_used = [], {}
+from processingImage import loadImages
+from segmentation import otsuThreshold, morphologicalAssesment, isolateLargestRegion, resizePrep, GrabCutMask
+from cleanImage import backgroundDifference, testCuttingShadows
+from alignment import fixAlignment
+from templateFitting import fitAllTemplates, TEMPLATE_DIR
+from measurements import measureGarment, maskLooksOK
 
-for img, name in TT_Images:
-    # ---- Step 1: background difference ----
-    diffImg = backgroundDifference([(img, name)])                       # 1
-    draft = otsuThreshold(diffImg)
+# ---- settings ----
+PHOTO = sys.argv[1] if len(sys.argv) > 1 else "long_sleeve_05"   # which garment to demo
+CLASSES = ["longsleeve", "shortsleeve", "tanktop"]
+ROOT = Path(__file__).resolve().parents[1]                         # the finalProject folder
+
+
+def trueClass(name):
+    """'long_sleeve_05' -> 'longsleeve'"""
+    return name.rsplit("_", 1)[0].replace("_", "")
+
+
+def roughMask(segImg, name):
+    """Otsu -> morphology -> largest region, same chain as main.py"""
+    draft = otsuThreshold([(segImg, name)])
     cleaned = morphologicalAssesment(draft)
-    mask, _ = isolateLargestRegion(cleaned)[0]                    # 2
-    ok, why = maskLooksOK(mask)                                   # 3
-
-    if ok:
-        method_used[name] = "background diff"
-
-    # ---- Step 2: only if step 1 failed, try saturation ----
-    else:
-        print(f"{name}: background diff failed ({why}), trying saturation")
-        satImg = testCuttingShadows([(img, name)])                # 4
-        draft = otsuThreshold(satImg)
-        cleaned = morphologicalAssesment(draft)
-        mask, _ = isolateLargestRegion(cleaned)[0]
-        ok, why = maskLooksOK(mask)                               # 5
-
-        if ok:
-            method_used[name] = "saturation"
-        else:
-            method_used[name] = f"FAILED ({why})"
-            print(f"{name}: saturation also failed ({why})")
-
-    masks.append((mask, name))                                    # 6
-
-print(method_used)
-
-ImgwMask = resizePrep(TT_Images, masks)
-GC_masks = GrabCutMask(ImgwMask)
-
-aligned = fixAlignment(GC_masks) #returns (aligned_mask, rot, name)
+    mask, _ = isolateLargestRegion(cleaned)[0]
+    return mask
 
 
-fig, axes = plt.subplots(1, len(aligned), figsize=(12, 5))
-for ax, (img, _, name) in zip(axes, aligned):
-    ax.imshow(img, cmap="gray")
-    ax.set_title(f"{name}")
-    ax.axis("off")
+# ---- 0. load the photo ----
+start = time.time()
+path = ROOT / "data" / "my_photos" / f"{PHOTO}.jpg"
+templateName = f"{trueClass(PHOTO)}_{PHOTO.rsplit('_', 1)[1]}"
+if (TEMPLATE_DIR / f"{templateName}.json").exists():
+    print(f"WARNING: {PHOTO} was used to make a template - pick a test photo for a fair demo")
+img, name = loadImages([(str(path), PHOTO)])[0]
+print(f"[0] loaded {PHOTO}  ({img.shape[1]}x{img.shape[0]})")
+
+# ---- 1. segmentation: background difference, saturation if that fails ----
+segImg = backgroundDifference([(img, name)])[0][0]
+mask = roughMask(segImg, name)
+ok, why = maskLooksOK(mask)
+method = "background difference"
+if not ok:
+    print(f"    background difference failed ({why}) -> trying saturation")
+    segImg = testCuttingShadows([(img, name)])[0][0]
+    mask = roughMask(segImg, name)
+    method = "saturation"
+print(f"[1] segmentation: {method}")
+
+# ---- 2. GrabCut refinement ----
+ImgwMask = resizePrep([(img, name)], [(mask, name)])     # [(small_img, small_mask, name)]
+GC = GrabCutMask(ImgwMask)                               # [(clean, largest, name)]
+small = ImgwMask[0][0]
+largest = GC[0][1]
+print("[2] GrabCut done")
+
+# ---- 3. alignment ----
+aligned_mask, rot, _ = fixAlignment(GC)[0]
+print("[3] aligned: neck up, 400 px tall")
+
+# ---- 4. ICP template fitting ----
+results = fitAllTemplates(rot, CLASSES)                  # sorted, lowest score first
+bestPerClass = {}
+for r in results:
+    bestPerClass.setdefault(r["class"], r)               # first one seen = that class's best
+best = results[0]
+print("[4] ICP scores (mean px distance, lower = better):")
+for cls in CLASSES:
+    tag = "  <-- prediction" if cls == best["class"] else ""
+    print(f"      {cls:12} {bestPerClass[cls]['score']:6.1f}{tag}")
+
+# ---- 5. measurements from the landmarks ----
+m = measureGarment(best)
+print("[5] measurements: " + "  ".join(f"{k}: {v:.2f}" for k, v in m.items()))
+
+correct = best["class"] == trueClass(PHOTO)
+print(f"\nPREDICTION: {best['class']}   TRUE: {trueClass(PHOTO)}   "
+      f"{'CORRECT' if correct else 'WRONG'}   ({time.time() - start:.1f} s)")
+
+# ---- figure: every stage in one window ----
+fig, axes = plt.subplots(2, 4, figsize=(16, 8))
+ax = axes.flat
+for a in ax:
+    a.axis("off")
+
+ax[0].imshow(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
+ax[0].set_title("1. input photo")
+
+if segImg.ndim == 2:
+    ax[1].imshow(segImg, cmap="gray")
+else:
+    ax[1].imshow(cv2.cvtColor(segImg, cv2.COLOR_BGR2RGB))
+ax[1].set_title(f"2. {method}")
+
+ax[2].imshow(mask, cmap="gray")
+ax[2].set_title("3. Otsu + morphology + largest region")
+
+pts = largest.reshape(-1, 2)
+ax[3].imshow(cv2.cvtColor(small, cv2.COLOR_BGR2RGB))
+ax[3].plot(pts[:, 0], pts[:, 1], color="lime", linewidth=1.5)
+ax[3].set_title("4. GrabCut outline")
+
+ax[4].imshow(aligned_mask, cmap="gray")
+ax[4].set_title("5. aligned (neck up, 400 px)")
+
+for a, cls in zip(ax[5:], CLASSES):
+    r = bestPerClass[cls]
+    win = cls == best["class"]
+    a.imshow(aligned_mask, cmap="gray")
+    loop = np.vstack([r["outline"], r["outline"][:1]])
+    a.plot(loop[:, 0], loop[:, 1], color="lime" if win else "red", linewidth=1.5)
+    if win:
+        a.scatter(r["corners"][:, 0], r["corners"][:, 1], color="cyan", s=15)
+        for (x, y), label in zip(r["corners"], r["names"]):
+            a.text(x, y, label, color="yellow", fontsize=6)
+    a.set_title(f"6. {cls}: {r['score']:.1f} px" + ("  ✓ best" if win else ""),
+                color="green" if win else "black")
+
+fig.suptitle(f"{PHOTO}  →  predicted {best['class']} "
+             f"({'correct' if correct else 'wrong'}; true: {trueClass(PHOTO)})", fontsize=14)
 plt.tight_layout()
+plt.savefig(ROOT / "results" / f"demo_{PHOTO}.png", dpi=150)
 plt.show()

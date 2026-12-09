@@ -62,7 +62,6 @@ def isolateLargestRegion(binaryMasks):
 	"""Finds the object from clean binary image: Returns list[(MaskImg, name),...]"""
 	cleanMask = []
 	for i, (mask, name) in enumerate(binaryMasks):
-		#contour - the boundry of white region 
 		#	stored as list of (x, y) around contour edge
 		contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
 		largest = max(contours, key=cv2.contourArea)

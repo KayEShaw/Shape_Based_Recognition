@@ -75,6 +75,6 @@ def backgroundDifference(myImages, k=3):
 		dists = [np.linalg.norm(lab - c, axis=2) for c in centers] #computes every pixels distance to the three background colors
 		dist = np.min(dists, axis=0)
 
-		dist = cv2.normalize(dist, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)  # 6
+		dist = cv2.normalize(dist, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)  # histogram normalization
 		distImages.append((dist, name))
 	return distImages
