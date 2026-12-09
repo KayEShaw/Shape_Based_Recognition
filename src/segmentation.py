@@ -7,10 +7,11 @@ from processingImage import convert_Grayscale, convert_RGB, displayMyImages
 #for -> uneven lighting & automatic threshold value
 def otsuThreshold(myImages):
 	"""Returns binary image: (ReturnedImg, name)"""
-	myImages_gray = convert_Grayscale(myImages)
+
 	myGrayImages = []
-	for i, (img, name) in enumerate(myImages_gray):
-		_, imgThres = cv2.threshold(img, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+	for i, (img, name) in enumerate(myImages):
+		gray = img if img.ndim == 2 else cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+		_, imgThres = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
 		flippedImgThres = imgFlip(imgThres)
 
 		myGrayImages.append((flippedImgThres, name))

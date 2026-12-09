@@ -60,4 +60,21 @@ def testCuttingShadows(myImages):
 		myCleanImages.append((bgr_no_shadow, name))
 	return myCleanImages
 
-		
+def backgroundDifference(myImages, k=3):
+	distImages = []
+	for myImg, name in myImages:
+		blur = cv2.GaussianBlur(myImg, (15, 15), 0)
+		lab = cv2.cvtColor(blur, cv2.COLOR_BGR2LAB).astype(np.float32)
+
+		border = np.concatenate([lab[:20].reshape(-1, 3), lab[-20:].reshape(-1, 3), 
+		                         lab[:, :20].reshape(-1, 3), lab[:, -20:].reshape(-1, 3)])
+
+		criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
+		_, _, centers = cv2.kmeans(border, k, None, criteria, 3, cv2.KMEANS_PP_CENTERS) #uses k means to average multiple background colors
+
+		dists = [np.linalg.norm(lab - c, axis=2) for c in centers] #computes every pixels distance to the three background colors
+		dist = np.min(dists, axis=0)
+
+		dist = cv2.normalize(dist, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)  # 6
+		distImages.append((dist, name))
+	return distImages
